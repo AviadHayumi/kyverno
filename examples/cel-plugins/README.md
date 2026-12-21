@@ -1,5 +1,31 @@
 # Native CEL libraries for Kyverno
 
+A team already uses a Go library to count scheduled starts for a CronJob.
+The [standalone example](schedules/README.md) exposes that code to a
+Kyverno policy as `schedules.runsOn`. From the repository root, run
+`./examples/cel-plugins/check.py --schedules` to build the CLI and provider
+and test both policy decisions. It needs Go 1.27.5, a C compiler and Python 3
+on Linux or macOS.
+
+![The schedule provider counts 24 hourly starts or 288 five-minute starts. The policy allows at most 24.](../../img/cel-function.png)
+
+## Inspect the local compiler
+
+Run `kyverno cel libraries` with this branch's CLI to see the library IDs
+and function signatures for cluster-scoped `ValidatingPolicy` in Kubernetes
+mode. It includes operators and internal entries. The command inspects the
+local process. It does not query the controllers or the provider catalog.
+
+The [built-in list](libraries.md) uses no external providers. Regenerate it
+from the repository root with the same CLI. The standalone check compares
+this file with the compiler output.
+
+```sh
+KYVERNO_CEL_LIBRARIES='[]' kyverno cel libraries -o markdown > examples/cel-plugins/libraries.md
+```
+
+## Combine providers
+
 [This policy](policy.yaml) checks worker images when a user creates or updates a
 `kubeflow.org/v1` PyTorchJob. Kyverno passes the full job as `object`. Karta
 returns the worker Pod template. The empty instance selects the single template
@@ -78,6 +104,8 @@ Pod. To change the allowed prefix, edit `acme/main.go` and its tests in
 `acme/main_test.go`, then rebuild the provider image.
 
 ## Load a library
+
+![Each controller Pod gets one init container and one temporary volume per provider. Restarting the controller reuses the file. Replacing the Pod stages it again.](../../img/cel-pod-startup.png)
 
 Only load trusted native code. A plugin runs with the host's privileges.
 Keep plugin files and their directories read-only to untrusted users.

@@ -61,11 +61,10 @@ func LoadNativePlugins() error {
 	if err := nativeplugins.LoadFromEnv(); err != nil {
 		return err
 	}
-	opts := nativeplugins.EnvOptions()
-	if len(opts) == 0 {
+	if len(nativeplugins.EnvOptions()) == 0 {
 		return nil
 	}
-	env, _, err := createBaseVpolEnv(libs.NewFakeContextProvider(), "", true, opts...)
+	env, err := NewClusterPolicyEnv()
 	if err != nil {
 		return err
 	}
@@ -76,6 +75,13 @@ func LoadNativePlugins() error {
 	}
 	_, err = compiler.NewProgram(env, ast)
 	return err
+}
+
+// NewClusterPolicyEnv builds the Kubernetes-mode, cluster-scoped ValidatingPolicy
+// environment for offline inspection and startup checks. Its clients are fakes.
+func NewClusterPolicyEnv() (*cel.Env, error) {
+	env, _, err := createBaseVpolEnv(libs.NewFakeContextProvider(), "", true, nativeplugins.EnvOptions()...)
+	return env, err
 }
 
 // NewCompiler builds a vpol compiler with tracing off, as admission, background and reports use

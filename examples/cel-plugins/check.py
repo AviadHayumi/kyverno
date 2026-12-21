@@ -78,6 +78,30 @@ def check_policy(out, label, libraries, policy, allowed, denied):
           "pass: 0, fail: 1, warn: 0, error: 0, skip: 0", 1)
 
 
+def check_schedules(out):
+    provider = HERE / "schedules"
+    cli = out / "kyverno"
+    go("build", "-o", cli, "./cmd/cli/kubectl-kyverno")
+    go("test", "./...", cwd=provider)
+    build_provider(out, "schedules", provider, align=True)
+    libraries = [library(out, "schedules")]
+
+    listing = [cli, "cel", "libraries"]
+    reference = subprocess.check_output(
+        listing + ["-o", "markdown"], env=dict(os.environ, KYVERNO_CEL_LIBRARIES=""), text=True
+    )
+    if reference != (HERE / "libraries.md").read_text():
+        raise SystemExit("Regenerate libraries.md with kyverno cel libraries -o markdown and no providers")
+    check("schedule function", libraries, listing, "schedules.runsOn(string, string) -> int")
+
+    policy, hourly = provider / "policy.yaml", provider / "cronjob.yaml"
+    frequent = out / "frequent.yaml"
+    frequent.write_text(hourly.read_text().replace('"0 * * * *"', '"*/5 * * * *"'))
+    check("no schedule provider", [], [cli, "apply", policy, "--resource", hourly],
+          "undeclared reference to 'schedules'", 1)
+    check_policy(out, "schedules", libraries, policy, hourly, frequent)
+
+
 def check_generated(out):
     subprocess.run([out / "kyverno", "create", "cel-plugin", "acme"], cwd=out, check=True,
                    env=dict(os.environ, KYVERNO_CEL_LIBRARIES=""))
@@ -137,17 +161,22 @@ def exercise(out, job, cli):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", nargs="?", type=Path, default=ROOT.parent / "workload-map/karta/sdk")
-    parser.add_argument("--cli", action="store_true", help="use Kyverno's dependencies and test kyverno apply")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cli", action="store_true", help="use Kyverno's dependencies and test kyverno apply")
+    mode.add_argument("--schedules", action="store_true", help="test just the standalone CronJob example with the CLI")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     job = sdk / "examples/kyverno-cel/testdata/job.json"
-    if not job.is_file():
+    if not args.schedules and not job.is_file():
         parser.error(f"Cannot find {job}. Pass the path to karta/sdk.")
     os.environ.update(GOWORK="off", CGO_ENABLED="1",
                       GOFLAGS="-mod=readonly -tags=celplugins -trimpath -buildvcs=false")
     os.environ["GOTOOLCHAIN"] = go("env", "GOVERSION").strip()
     with tempfile.TemporaryDirectory() as directory:
         out = Path(directory).resolve()
+        if args.schedules:
+            check_schedules(out)
+            return
         build(out, sdk, args.cli)
         exercise(out, job, args.cli)
 

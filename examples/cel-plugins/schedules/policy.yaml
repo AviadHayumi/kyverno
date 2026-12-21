@@ -1,0 +1,21 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: limit-cronjob-starts
+spec:
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        resources: [cronjobs]
+        operations: [CREATE, UPDATE]
+  failurePolicy: Fail
+  validationActions: [Deny]
+  validations:
+    - expression: >-
+        has(object.spec.timeZone) && object.spec.timeZone == 'Etc/UTC' &&
+        schedules.runsOn(object.spec.schedule, '2027-01-01') <= 24
+      message: Use UTC and schedule at most 24 starts on 2027-01-01.
