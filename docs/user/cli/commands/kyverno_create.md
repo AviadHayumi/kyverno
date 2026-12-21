@@ -20,6 +20,9 @@ kyverno create [flags]
 ### Examples
 
 ```
+  # Create a Go CEL plugin and a Pod validation policy in ./acme
+  kyverno create cel-plugin acme
+
   # Create metrics config file
   kyverno create metrics-config -i ns-included-1 -i ns-included-2 -e ns-excluded
 
@@ -63,6 +66,7 @@ kyverno create [flags]
 ### SEE ALSO
 
 * [kyverno](kyverno.md)	 - Kubernetes Native Policy Management.
+* [kyverno create cel-plugin](kyverno_create_cel-plugin.md)	 - Create a Go CEL plugin, unit test and Pod validation policy in a new directory
 * [kyverno create cluster-role](kyverno_create_cluster-role.md)	 - Create an aggregated role for given resource types
 * [kyverno create metrics-config](kyverno_create_metrics-config.md)	 - Create a Kyverno metrics-config file.
 * [kyverno create test](kyverno_create_test.md)	 - Create a Kyverno test file.

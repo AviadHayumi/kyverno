@@ -1,0 +1,22 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: check-{{.}}-images
+spec:
+  autogen:
+    podControllers:
+      enabled: false
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        resources: [pods]
+        operations: [CREATE, UPDATE]
+  failurePolicy: Fail
+  validationActions: [Deny]
+  validations:
+    - expression: object.spec.containers.all(c, {{.}}.isApproved(c.image))
+      message: Container images must come from ghcr.io/example/.

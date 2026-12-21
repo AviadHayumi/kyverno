@@ -13,6 +13,10 @@ var description = []string{
 
 var examples = [][]string{
 	{
+		"# Create a Go CEL plugin and a Pod validation policy in ./acme",
+		"kyverno create cel-plugin acme",
+	},
+	{
 		"# Create metrics config file",
 		"kyverno create metrics-config -i ns-included-1 -i ns-included-2 -e ns-excluded",
 	},

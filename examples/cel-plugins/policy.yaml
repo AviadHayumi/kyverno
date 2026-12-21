@@ -1,0 +1,20 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: check-pytorch-worker-images
+spec:
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kubeflow.org]
+        apiVersions: [v1]
+        resources: [pytorchjobs]
+        operations: [CREATE, UPDATE]
+  failurePolicy: Fail
+  validationActions: [Deny]
+  validations:
+    - expression: >-
+        karta.podTemplate(object, 'worker', '').spec.containers.all(c, demo.isApproved(c.image))
+      message: Worker images must come from ghcr.io/example/.

@@ -62,6 +62,15 @@ fullnameOverride: ~
 # -- (string) Override the namespace the chart deploys to
 namespaceOverride: ~
 
+# -- Trusted native CEL libraries for cluster-scoped ValidatingPolicy resources.
+# Requires admission and reports controller images built with CGO_ENABLED=1 and -tags celplugins.
+celLibraries: []
+# - name: demo
+#   image: registry.example/demo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#   sha256ByArch:
+#     amd64: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+#     arm64: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
 upgrade:
   # -- Upgrading from v2 to v3 is not allowed by default, set this to true once changes have been reviewed.
   fromV2: false

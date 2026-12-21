@@ -1,0 +1,10 @@
+{
+  "name": "demo",
+  "version": "v0.1.0",
+  "kyvernoBuild": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "image": "registry.example/demo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "sha256ByArch": {
+    "amd64": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "arm64": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  }
+}
