@@ -15,6 +15,7 @@ import (
 	"github.com/kyverno/kyverno/pkg/cel/libs/gzip"
 	"github.com/kyverno/kyverno/pkg/cel/libs/imagedata"
 	"github.com/kyverno/kyverno/pkg/cel/libs/imageverify"
+	"github.com/kyverno/kyverno/pkg/cel/nativeplugins"
 	imageverifycache "github.com/kyverno/kyverno/pkg/image/verification/cache"
 	"github.com/kyverno/kyverno/pkg/logging"
 	"github.com/kyverno/kyverno/pkg/registryconfig"
@@ -54,6 +55,35 @@ type Compiler interface {
 	Compile(policy policiesv1beta1.ValidatingPolicyLike, exceptions []*policiesv1beta1.PolicyException) (*Policy, field.ErrorList)
 }
 
+// LoadNativePlugins checks the configured libraries against the full policy
+// environment before the controller starts serving requests or the CLI runs.
+func LoadNativePlugins() error {
+	if err := nativeplugins.LoadFromEnv(); err != nil {
+		return err
+	}
+	if len(nativeplugins.EnvOptions()) == 0 {
+		return nil
+	}
+	env, err := NewClusterPolicyEnv()
+	if err != nil {
+		return err
+	}
+	// Program construction checks bindings that environment creation cannot.
+	ast, issues := env.Compile("true")
+	if issues.Err() != nil {
+		return issues.Err()
+	}
+	_, err = compiler.NewProgram(env, ast)
+	return err
+}
+
+// NewClusterPolicyEnv builds the Kubernetes-mode, cluster-scoped ValidatingPolicy
+// environment for offline inspection and startup checks. Its clients are fakes.
+func NewClusterPolicyEnv() (*cel.Env, error) {
+	env, _, err := createBaseVpolEnv(libs.NewFakeContextProvider(), "", true, nativeplugins.EnvOptions()...)
+	return env, err
+}
+
 // NewCompiler builds a vpol compiler with tracing off, as admission, background and reports use
 // it. For `kyverno apply --explain`, see NewCompilerWithTrace.
 func NewCompiler(opts ...Option) Compiler {
@@ -87,7 +117,7 @@ type imageVerificationConfig struct {
 // constructor so that NewCompiler, which admission, background and reports use, can never turn
 // tracing on by accident.
 func NewCompilerWithTrace(trace bool, opts ...Option) Compiler {
-	c := &compilerImpl{trace: trace}
+	c := &compilerImpl{trace: trace, nativeOptions: nativeplugins.EnvOptions()}
 	for _, opt := range opts {
 		opt(c)
 	}
@@ -97,6 +127,7 @@ func NewCompilerWithTrace(trace bool, opts ...Option) Compiler {
 type compilerImpl struct {
 	trace             bool
 	imageVerification imageVerificationConfig
+	nativeOptions     []cel.EnvOption
 }
 
 // newImageVerification builds the policy's image verification functions. They are
@@ -128,12 +159,11 @@ func (c *compilerImpl) Compile(policy policiesv1beta1.ValidatingPolicyLike, exce
 
 func (c *compilerImpl) compileForKubernetes(policy policiesv1beta1.ValidatingPolicyLike, exceptions []*policiesv1beta1.PolicyException) (*Policy, field.ErrorList) {
 	var allErrs field.ErrorList
-	vpolEnvSet, variablesProvider, err := createBaseVpolEnv(libs.GetLibsCtx(), policy.GetNamespace(), true)
-	if err != nil {
-		return nil, append(allErrs, field.InternalError(nil, fmt.Errorf(compileError, err)))
+	var opts []cel.EnvOption
+	if policy.GetKind() == policieskyvernoio.ValidatingPolicyKind && policy.GetNamespace() == "" {
+		opts = c.nativeOptions
 	}
-
-	env, err := vpolEnvSet.Env(environment.StoredExpressions)
+	env, variablesProvider, err := createBaseVpolEnv(libs.GetLibsCtx(), policy.GetNamespace(), true, opts...)
 	if err != nil {
 		return nil, append(allErrs, field.InternalError(nil, fmt.Errorf(compileError, err)))
 	}
@@ -198,12 +228,7 @@ func (c *compilerImpl) compileForKubernetes(policy policiesv1beta1.ValidatingPol
 
 func (c *compilerImpl) compileForJSON(policy policiesv1beta1.ValidatingPolicyLike, exceptions []*policiesv1beta1.PolicyException) (*Policy, field.ErrorList) {
 	var allErrs field.ErrorList
-	vpolEnvSet, variablesProvider, err := createBaseVpolEnv(libs.GetLibsCtx(), policy.GetNamespace(), true)
-	if err != nil {
-		return nil, append(allErrs, field.InternalError(nil, fmt.Errorf(compileError, err)))
-	}
-
-	env, err := vpolEnvSet.Env(environment.StoredExpressions)
+	env, variablesProvider, err := createBaseVpolEnv(libs.GetLibsCtx(), policy.GetNamespace(), true)
 	if err != nil {
 		return nil, append(allErrs, field.InternalError(nil, fmt.Errorf(compileError, err)))
 	}
@@ -270,7 +295,7 @@ func (c *compilerImpl) compileForJSON(policy policiesv1beta1.ValidatingPolicyLik
 // createBaseVpolEnv builds the environment ValidatingPolicy expressions compile against.
 // withPolicyScope declares `variables` and `exceptions`, which hold nothing until the policy runs
 // and are unknowable to the exception webhook, so exception expressions compile without them.
-func createBaseVpolEnv(libsctx libs.Context, namespace string, withPolicyScope bool) (*environment.EnvSet, *compiler.VariablesProvider, error) {
+func createBaseVpolEnv(libsctx libs.Context, namespace string, withPolicyScope bool, nativeOptions ...cel.EnvOption) (*cel.Env, *compiler.VariablesProvider, error) {
 	baseOpts := compiler.DefaultEnvOptionsWithCompat()
 	baseOpts = append(baseOpts,
 		cel.Variable(compiler.NamespaceObjectKey, compiler.NamespaceType.CelType()),
@@ -284,12 +309,7 @@ func createBaseVpolEnv(libsctx libs.Context, namespace string, withPolicyScope b
 		baseOpts = append(baseOpts, cel.Variable(compiler.VariablesKey, compiler.VariablesType))
 	}
 
-	base := environment.MustBaseEnvSet(vpolCompilerVersion)
-	env, err := base.Env(environment.StoredExpressions)
-	if err != nil {
-		return nil, nil, err
-	}
-
+	env := environment.MustBaseEnvSet(vpolCompilerVersion).StoredExpressionsEnv()
 	variablesProvider := compiler.NewVariablesProvider(env.CELTypeProvider())
 	declProvider := apiservercel.NewDeclTypeProvider(compiler.NamespaceType, compiler.RequestType)
 	declOptions, err := declProvider.EnvOptions(variablesProvider)
@@ -373,6 +393,14 @@ func createBaseVpolEnv(libsctx libs.Context, namespace string, withPolicyScope b
 		),
 	)
 
+	// The HTTP library and plugins can call Extend, which eagerly builds the
+	// type checker. Extend again so it sees each plugin's declarations.
+	for _, option := range nativeOptions {
+		libEnvOpts = append(libEnvOpts, func(env *cel.Env) (*cel.Env, error) {
+			return env.Extend(option)
+		})
+	}
+
 	// compiler.BaseEnvSet, not base.Extend: registers CostLib last, in this one Extend
 	// call (see pkg/cel/compiler/env.go).
 	extendedBase, err := compiler.BaseEnvSet(vpolCompilerVersion,
@@ -390,18 +418,15 @@ func createBaseVpolEnv(libsctx libs.Context, namespace string, withPolicyScope b
 		return nil, nil, err
 	}
 
-	return extendedBase, variablesProvider, nil
+	return extendedBase.StoredExpressionsEnv(), variablesProvider, nil
 }
 
 // NewExceptionEnv builds the environment a PolicyException's expressions compile against.
 // Exported so the webhook can reject a malformed one up front: an exception that fails to compile
 // takes down every policy it references, and writing one needs access to a single namespace.
 func NewExceptionEnv(namespace string) (*cel.Env, error) {
-	envSet, _, err := createBaseVpolEnv(libs.GetLibsCtx(), namespace, false)
-	if err != nil {
-		return nil, err
-	}
-	return envSet.Env(environment.StoredExpressions)
+	env, _, err := createBaseVpolEnv(libs.GetLibsCtx(), namespace, false)
+	return env, err
 }
 
 func compileExceptions(namespace string, exceptions []*policiesv1beta1.PolicyException) ([]compiler.Exception, field.ErrorList) {

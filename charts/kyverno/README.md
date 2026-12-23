@@ -346,6 +346,23 @@ See the [migration guide](https://kyverno.io/docs/guides/migration-to-cel/) for 
 
 The chart values are organised per component.
 
+### Native CEL libraries
+
+Set `celLibraries` to add trusted native code to cluster-scoped `ValidatingPolicy` evaluation.
+The admission and reports controllers need images built with `CGO_ENABLED=1` and `-tags celplugins`.
+Each library must use the same Go toolchain and matching shared dependencies as both controllers.
+The default controller images cannot load plugins.
+
+Use the example in [values.yaml](values.yaml) with your own digests. Each name must match the
+library's `LibraryName()` and be a unique DNS label of at most 55 characters.
+Pin the provider image by digest. Its default entrypoint must copy `/plugin/library.so` to
+`/out/library.so` as UID 65534. Each provider gets its own empty directory. The controllers
+mount it read-only and verify the file against `sha256ByArch` for the node's Go architecture.
+A missing or incorrect digest prevents startup.
+
+Trust each provider as you would the controller itself. The init container inherits the Pod's
+service account token settings. The loaded library runs with all controller privileges.
+
 ### Outbound API call token
 
 Kyverno projects a dedicated ServiceAccount token for outbound APICall and CEL HTTP requests.
@@ -1010,6 +1027,7 @@ The default audience is Kyverno-specific so leaked tokens are not accepted by th
 | nameOverride | string | `nil` | Override the name of the chart |
 | fullnameOverride | string | `nil` | Override the expanded name of the chart |
 | namespaceOverride | string | `nil` | Override the namespace the chart deploys to |
+| celLibraries | list | `[]` | Trusted native CEL libraries for cluster-scoped ValidatingPolicy resources. Requires admission and reports controller images built with CGO_ENABLED=1 and -tags celplugins. |
 | upgrade.fromV2 | bool | `false` | Upgrading from v2 to v3 is not allowed by default, set this to true once changes have been reviewed. |
 | upgrade.acknowledgeLegacyPoliciesNotEnforced | bool | `false` | Installing or upgrading is blocked by default when legacy kyverno.io policy resources (`ClusterPolicy`, `Policy`, `CleanupPolicy`, `ClusterCleanupPolicy`, `PolicyException`) are found on the cluster. As of 1.20, Kyverno no longer executes these legacy policy types even though their APIs remain available for read, list, export, and delete: setting this to true does not restore enforcement, it only acknowledges that legacy policies found on this cluster are not enforced. Migrate them to the `policies.kyverno.io` policy types (see https://kyverno.io/docs/guides/migration-to-cel/), or set this to true to bypass the check. This disables both the render-time check and the `legacyPolicyCheck` hook Job. |
 | upgrade.legacyPolicyCheck.enabled | bool | `true` | Enable the pre-install/pre-upgrade hook Job that checks for legacy kyverno.io policy resources on the cluster. This is a second, server-side check for GitOps tools that honor Helm hooks; it is independent from the render-time `lookup` check, which some GitOps tools and `helm template`/`--dry-run` do not evaluate against a live cluster. |

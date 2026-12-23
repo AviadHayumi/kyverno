@@ -2,6 +2,7 @@ package create
 
 import (
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/command"
+	celplugin "github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/create/cel-plugin"
 	metricsconfig "github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/create/metrics-config"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/create/role"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/create/test"
@@ -23,6 +24,7 @@ func Command() *cobra.Command {
 		},
 	}
 	cmd.AddCommand(
+		celplugin.Command(),
 		metricsconfig.Command(),
 		test.Command(),
 		userinfo.Command(),

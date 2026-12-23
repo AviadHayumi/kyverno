@@ -15,6 +15,7 @@ import (
 	"github.com/kyverno/kyverno/pkg/cel/autogen"
 	celcompiler "github.com/kyverno/kyverno/pkg/cel/compiler"
 	"github.com/kyverno/kyverno/pkg/cel/libs"
+	vpolcompiler "github.com/kyverno/kyverno/pkg/cel/policies/vpol/compiler"
 	"github.com/kyverno/kyverno/pkg/client/clientset/versioned"
 	kyvernoinformer "github.com/kyverno/kyverno/pkg/client/informers/externalversions"
 	policiesv1beta1informers "github.com/kyverno/kyverno/pkg/client/informers/externalversions/policies.kyverno.io/v1beta1"
@@ -366,6 +367,10 @@ func main() {
 	// Validate HTTP blocklist/allowlist flags at startup (fail-fast).
 	if err := celcompiler.ValidateHTTPFlags(); err != nil {
 		fmt.Fprintf(os.Stderr, "invalid HTTP flag configuration: %v\n", err)
+		os.Exit(1)
+	}
+	if err := vpolcompiler.LoadNativePlugins(); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load native CEL libraries: %v\n", err)
 		os.Exit(1)
 	}
 	var wg wait.Group

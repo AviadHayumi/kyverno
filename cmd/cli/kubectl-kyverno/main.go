@@ -9,6 +9,7 @@ import (
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/apply"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/experimental"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/log"
+	vpolcompiler "github.com/kyverno/kyverno/pkg/cel/policies/vpol/compiler"
 	"github.com/spf13/cobra"
 )
 
@@ -29,6 +30,9 @@ func main() {
 }
 
 func setup() (*cobra.Command, error) {
+	if err := vpolcompiler.LoadNativePlugins(); err != nil {
+		return nil, fmt.Errorf("failed to load native CEL libraries: %w", err)
+	}
 	cmd := commands.RootCommand(experimental.IsEnabled())
 	if err := configureLogs(cmd); err != nil {
 		return nil, fmt.Errorf("Failed to setup logging (%w)", err)

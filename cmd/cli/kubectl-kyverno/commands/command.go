@@ -3,6 +3,7 @@ package commands
 import (
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/command"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/apply"
+	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/cel"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/completion"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/create"
 	"github.com/kyverno/kyverno/cmd/cli/kubectl-kyverno/commands/docs"
@@ -28,6 +29,7 @@ func RootCommand(experimental bool) *cobra.Command {
 	}
 	cmd.AddCommand(
 		apply.Command(),
+		cel.Command(),
 		completion.Command(),
 		create.Command(),
 		docs.Command(cmd),

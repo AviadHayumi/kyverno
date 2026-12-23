@@ -1,4 +1,5 @@
 {{- if not .Values.global.templating.debug -}}
+{{- $celLibraries := include "kyverno.celLibraries.config" .Values.celLibraries }}
 {{- $automountSAToken := .Values.admissionController.rbac.serviceAccount.automountServiceAccountToken }}
 apiVersion: apps/v1
 kind: Deployment
@@ -90,6 +91,9 @@ spec:
       serviceAccountName: {{ template "kyverno.admission-controller.serviceAccountName" . }}
       automountServiceAccountToken: {{ $automountSAToken }}
       initContainers:
+        {{- with .Values.celLibraries }}
+        {{- include "kyverno.celLibraries.initContainers" . | trim | nindent 8 }}
+        {{- end }}
         {{- with .Values.admissionController.extraInitContainers }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -271,6 +275,10 @@ spec:
             value: {{ template "kyverno.admission-controller.serviceName" . }}
           - name: TUF_ROOT
             value: {{ .Values.admissionController.tufRootMountPath }}
+          {{- with $celLibraries }}
+          - name: KYVERNO_CEL_LIBRARIES
+            value: {{ . | quote }}
+          {{- end }}
           {{- with (concat .Values.global.extraEnvVars .Values.admissionController.container.extraEnvVars) }}
           {{- toYaml . | nindent 10 }}
           {{- end }}
@@ -295,6 +303,9 @@ spec:
           volumeMounts:
             - mountPath: {{ .Values.admissionController.tufRootMountPath }}
               name: sigstore
+            {{- with .Values.celLibraries }}
+            {{- include "kyverno.celLibraries.volumeMounts" . | trim | nindent 12 }}
+            {{- end }}
             {{- if or .Values.admissionController.caCertificates.data .Values.global.caCertificates.data .Values.admissionController.caCertificates.volume .Values.global.caCertificates.volume }}
             - name: ca-certificates
               mountPath: /etc/ssl/certs/ca-certificates.crt
@@ -314,6 +325,9 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
       volumes:
+      {{- with .Values.celLibraries }}
+      {{- include "kyverno.celLibraries.volumes" . | trim | nindent 6 }}
+      {{- end }}
       - name: sigstore
         {{- toYaml (required "A valid .Values.admissionController.sigstoreVolume entry is required" .Values.admissionController.sigstoreVolume) | nindent 8 }}
       {{- if or .Values.admissionController.caCertificates.data .Values.global.caCertificates.data }}

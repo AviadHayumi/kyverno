@@ -444,6 +444,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "invalid webhookTimeout flag: %d (must be <= 30, max %d)\n", webhookTimeout, 30)
 		os.Exit(1)
 	}
+	if err := vpolcompiler.LoadNativePlugins(); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load native CEL libraries: %v\n", err)
+		os.Exit(1)
+	}
 	var wg wait.Group
 	func() {
 		// setup

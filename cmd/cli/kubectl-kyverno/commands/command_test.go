@@ -12,8 +12,11 @@ import (
 func TestRootCommand(t *testing.T) {
 	cmd := RootCommand(false)
 	assert.NotNil(t, cmd)
-	assert.Len(t, cmd.Commands(), 10)
-	_, _, err := cmd.Find([]string{"oci"})
+	assert.Len(t, cmd.Commands(), 11)
+	libs, _, err := cmd.Find([]string{"cel", "libraries"})
+	assert.NoError(t, err)
+	assert.Equal(t, "kyverno cel libraries", libs.CommandPath())
+	_, _, err = cmd.Find([]string{"oci"})
 	assert.NoError(t, err)
 	_, _, err = cmd.Find([]string{"fix"})
 	assert.Error(t, err)
@@ -24,7 +27,7 @@ func TestRootCommand(t *testing.T) {
 func TestRootCommandExperimental(t *testing.T) {
 	cmd := RootCommand(true)
 	assert.NotNil(t, cmd)
-	assert.Len(t, cmd.Commands(), 11)
+	assert.Len(t, cmd.Commands(), 12)
 	_, _, err := cmd.Find([]string{"oci"})
 	assert.NoError(t, err)
 	_, _, err = cmd.Find([]string{"fix"})
